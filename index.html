@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f3ee">
+<title>우리의 결혼식 사진</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f7f3ee;
+    --card: #ffffff;
+    --ink: #3b332c;
+    --muted: #8c8178;
+    --line: #e7dfd6;
+    --accent: #b08968;
+    --accent-ink: #ffffff;
+    --ok: #6a8f6b;
+    --err: #c0564b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 16px; line-height: 1.6;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px);
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  header { text-align: center; padding: 48px 0 28px; }
+  .eyebrow { letter-spacing: .3em; font-size: 12px; color: var(--muted); }
+  h1 { font-family: "Gowun Batang", serif; font-weight: 700; font-size: 28px; margin: 12px 0 6px; }
+  .date { font-family: "Gowun Batang", serif; color: var(--muted); }
+  .intro { color: var(--muted); font-size: 15px; margin-top: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  input[type=text], textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: inherit; color: var(--ink); background: #fff; outline: none;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: none; min-height: 72px; }
+  .field + .field { margin-top: 14px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; border: 0; border-radius: 12px; padding: 16px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-outline { background: transparent; color: var(--accent); border: 1.5px dashed var(--accent); padding: 28px 16px; flex-direction: column; }
+  .btn-outline small { font-weight: 400; color: var(--muted); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .opt { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 14px 2px 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--line); }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
+  .tile .st {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: #fff; background: rgba(0,0,0,.35); font-weight: 600;
+  }
+  .tile.done .st { background: rgba(106,143,107,.55); font-size: 22px; }
+  .tile.fail .st { background: rgba(192,86,75,.65); }
+  .tile.queued .st { background: rgba(0,0,0,.15); color: transparent; }
+  .tile .rm {
+    position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%;
+    border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; line-height: 26px; padding: 0; cursor: pointer;
+  }
+  .summary { font-size: 14px; color: var(--muted); margin-top: 12px; text-align: center; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .thanks { text-align: center; padding: 28px 12px; }
+  .thanks h2 { font-family: "Gowun Batang", serif; font-size: 22px; margin: 0 0 8px; }
+  .thanks p { color: var(--muted); margin: 0 0 20px; }
+  .warn { background: #fff4e5; border: 1px solid #f0d3a8; color: #8a5a1f; border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 16px; }
+  .hidden { display: none !important; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">OUR WEDDING DAY</div>
+    <h1 id="names"></h1>
+    <div class="date" id="date"></div>
+    <p class="intro">오늘 찍어주신 사진을 저희에게 나눠주세요.<br>소중한 순간을 오래 간직할게요.</p>
+  </header>
+
+  <div id="configWarn" class="warn hidden">
+    설정이 아직 안 됐어요. index.html 위쪽 CONFIG 의 SUPABASE_URL 과 SUPABASE_KEY 를 채워주세요.
+  </div>
+
+  <section id="formView">
+    <div class="card">
+      <div class="field">
+        <label for="guestName">이름 (선택)</label>
+        <input id="guestName" type="text" maxlength="30" placeholder="예: 신랑 친구 김민수" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="message">축하 메시지 (선택)</label>
+        <textarea id="message" maxlength="300" placeholder="두 사람에게 한마디 남겨주세요"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <button class="btn btn-outline" id="pickBtn" type="button">
+        <span style="font-size:28px;line-height:1">＋</span>
+        <span id="pickLabel">사진 선택하기</span>
+        <small>여러 장 한 번에 선택할 수 있어요</small>
+      </button>
+      <input id="fileInput" type="file" multiple class="hidden">
+
+      <label class="opt"><input type="checkbox" id="original"> 원본 화질로 올리기 (데이터 사용량이 많아요)</label>
+
+      <div class="grid" id="grid"></div>
+      <div class="bar hidden" id="bar"><div id="barFill"></div></div>
+      <div class="summary" id="summary"></div>
+    </div>
+
+    <button class="btn btn-primary" id="uploadBtn" type="button" disabled>사진 올리기</button>
+    <button class="btn btn-primary hidden" id="retryBtn" type="button" style="margin-top:10px">실패한 사진 다시 올리기</button>
+  </section>
+
+  <section id="doneView" class="card thanks hidden">
+    <h2>감사합니다 ♥</h2>
+    <p id="doneText"></p>
+    <button class="btn btn-primary" id="moreBtn" type="button">사진 더 올리기</button>
+  </section>
+
+  <footer>업로드 중에는 이 화면을 닫지 말아주세요</footer>
+</div>
+
+<script>
+/* ============================================================
+   설정 — 여기만 바꾸면 됩니다
+   ============================================================ */
+const CONFIG = {
+  SUPABASE_URL: 'https://qfjfcenojuvsucsdzbyl.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_uPS-f7X7DC-F5hw7I0JRzg_XfHwmBO3',   // Publishable key (공개돼도 되는 키)
+  BUCKET: 'wedding',
+  NAMES: '종구 ♥ 인하',
+  DATE_TEXT: '2026. 12. 19. SAT',
+  MAX_SIDE: 2560,        // 압축 시 긴 변 최대 픽셀
+  JPEG_QUALITY: 0.85,    // 압축 품질 (0~1)
+  ALLOW_VIDEO: true,     // 동영상 허용 여부
+  MAX_FILE_MB: 50,       // 무료 플랜 파일당 최대 50MB
+  CONCURRENCY: 3,        // 동시 업로드 수
+};
+/* ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const configured = !CONFIG.SUPABASE_URL.includes('YOUR-PROJECT') && !CONFIG.SUPABASE_KEY.includes('XXXX');
+const sb = configured ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: false } }) : null;
+
+$('names').textContent = CONFIG.NAMES;
+$('date').textContent = CONFIG.DATE_TEXT;
+if (!configured) $('configWarn').classList.remove('hidden');
+
+const fileInput = $('fileInput');
+fileInput.accept = CONFIG.ALLOW_VIDEO ? 'image/*,video/*' : 'image/*';
+if (CONFIG.ALLOW_VIDEO) $('pickLabel').textContent = '사진 · 동영상 선택하기';
+
+// 이름 기억 (다음에 또 올릴 때 편하게)
+try { $('guestName').value = localStorage.getItem('wedding_guest_name') || ''; } catch (e) {}
+
+/** @type {{id:string,file:File,status:'queued'|'working'|'done'|'fail',el:HTMLElement,url?:string}[]} */
+let items = [];
+let uploading = false;
+let messageSent = false;
+let okCount = 0;
+
+$('pickBtn').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  const files = Array.from(fileInput.files || []);
+  fileInput.value = '';
+  let skipped = 0;
+  for (const f of files) {
+    const isVideo = (f.type || '').startsWith('video/');
+    if (isVideo && !CONFIG.ALLOW_VIDEO) { skipped++; continue; }
+    if (isVideo && f.size > CONFIG.MAX_FILE_MB * 1024 * 1024) { skipped++; continue; }
+    addItem(f);
+  }
+  if (skipped) alert(`${skipped}개 파일은 너무 크거나 지원하지 않는 형식이라 제외했어요. (동영상은 ${CONFIG.MAX_FILE_MB}MB 이하)`);
+  render();
+});
+
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+function addItem(file) {
+  const id = uid();
+  const el = document.createElement('div');
+  el.className = 'tile queued';
+  const isVideo = (file.type || '').startsWith('video/');
+  let url;
+  if (!isVideo) {
+    url = URL.createObjectURL(file);
+    const img = document.createElement('img');
+    img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+    img.onerror = () => { img.remove(); const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = '사진'; el.prepend(ph); };
+    img.src = url;
+    el.appendChild(img);
+  } else {
+    const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = '▶ 동영상'; el.appendChild(ph);
+  }
+  const st = document.createElement('div'); st.className = 'st'; el.appendChild(st);
+  const rm = document.createElement('button'); rm.className = 'rm'; rm.type = 'button'; rm.textContent = '×'; rm.setAttribute('aria-label', '빼기');
+  rm.addEventListener('click', () => {
+    if (uploading) return;
+    items = items.filter((it) => it.id !== id);
+    if (url) URL.revokeObjectURL(url);
+    el.remove();
+    render();
+  });
+  el.appendChild(rm);
+  $('grid').appendChild(el);
+  items.push({ id, file, status: 'queued', el, url });
+}
+
+function setStatus(item, status, label) {
+  item.status = status;
+  item.el.className = 'tile ' + status;
+  item.el.querySelector('.st').textContent = label || '';
+  const rm = item.el.querySelector('.rm');
+  if (rm) rm.classList.toggle('hidden', status !== 'queued');
+}
+
+function render() {
+  const total = items.length;
+  const done = items.filter((i) => i.status === 'done').length;
+  const fail = items.filter((i) => i.status === 'fail').length;
+  const pending = items.filter((i) => i.status === 'queued').length;
+  $('uploadBtn').disabled = !configured || uploading || pending === 0;
+  $('uploadBtn').textContent = uploading ? `올리는 중… (${done}/${total})` : pending ? `${pending}개 올리기` : '사진 올리기';
+  $('retryBtn').classList.toggle('hidden', uploading || fail === 0);
+  $('bar').classList.toggle('hidden', !uploading && done === 0);
+  $('barFill').style.width = total ? `${((done + fail) / total) * 100}%` : '0';
+  $('summary').textContent = total ? `선택 ${total}개${done ? ` · 완료 ${done}` : ''}${fail ? ` · 실패 ${fail}` : ''}` : '';
+}
+
+/* ---------- 이미지 압축 (한 번에 하나씩: 휴대폰 메모리 보호) ---------- */
+let compressLock = Promise.resolve();
+function withCompressLock(fn) {
+  const run = compressLock.then(fn, fn);
+  compressLock = run.catch(() => {});
+  return run;
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function compressImage(file) {
+  const type = (file.type || '').toLowerCase();
+  const compressible = /^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(type) || /\.(heic|heif)$/i.test(file.name);
+  if (!compressible) return file; // gif 등은 원본 그대로
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return file;
+    const scale = Math.min(1, CONFIG.MAX_SIDE / Math.max(w, h));
+    const cw = Math.round(w * scale), ch = Math.round(h * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(img, 0, 0, cw, ch);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', CONFIG.JPEG_QUALITY));
+    canvas.width = canvas.height = 0; // 메모리 해제
+    if (!blob) return file;
+    if (blob.size >= file.size && type === 'image/jpeg') return file; // 압축 이득 없으면 원본
+    return blob;
+  } catch (e) {
+    return file; // 브라우저가 못 읽는 형식이면 원본 업로드
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function guessType(file) {
+  if (file.type) return file.type;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const map = { heic: 'image/heic', heif: 'image/heif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mov: 'video/quicktime', mp4: 'video/mp4' };
+  return map[ext] || 'application/octet-stream';
+}
+
+function extFor(blob, file) {
+  if (blob !== file && blob.type === 'image/jpeg') return 'jpg';
+  const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return ext || 'bin';
+}
+
+function dayFolder() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+
+/* ---------- 업로드 ---------- */
+async function uploadOne(item, guestName, message) {
+  const isVideo = (item.file.type || '').startsWith('video/');
+  let blob = item.file;
+  if (!isVideo && !$('original').checked) {
+    setStatus(item, 'working', '준비 중');
+    blob = await withCompressLock(() => compressImage(item.file));
+  }
+  if (blob.size > CONFIG.MAX_FILE_MB * 1024 * 1024) throw new Error('too_large');
+
+  setStatus(item, 'working', '올리는 중');
+  const path = `uploads/${dayFolder()}/${uid()}.${extFor(blob, item.file)}`;
+  const contentType = blob === item.file ? guessType(item.file) : 'image/jpeg';
+
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { error } = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType, cacheControl: '3600', upsert: false });
+    if (!error) { lastErr = null; break; }
+    lastErr = error;
+    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  }
+  if (lastErr) throw lastErr;
+
+  // 이름/메시지 기록 (실패해도 사진은 이미 저장됨)
+  const row = { path, guest_name: guestName || null, message: null };
+  if (message && !messageSent) { row.message = message; messageSent = true; }
+  const { error: dbErr } = await sb.from('uploads').insert(row);
+  if (dbErr) { console.warn('메타데이터 저장 실패', dbErr); if (row.message) messageSent = false; }
+}
+
+async function startUpload() {
+  if (uploading || !sb) return;
+  const queue = items.filter((i) => i.status === 'queued');
+  if (!queue.length) return;
+
+  uploading = true;
+  render();
+  const guestName = $('guestName').value.trim().slice(0, 30);
+  const message = $('message').value.trim().slice(0, 300);
+  try { localStorage.setItem('wedding_guest_name', guestName); } catch (e) {}
+
+  let wakeLock = null;
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+
+  let idx = 0;
+  const worker = async () => {
+    while (idx < queue.length) {
+      const item = queue[idx++];
+      try {
+        await uploadOne(item, guestName, message);
+        setStatus(item, 'done', '✓');
+        okCount++;
+      } catch (e) {
+        console.error(e);
+        setStatus(item, 'fail', e && e.message === 'too_large' ? '용량 초과' : '실패');
+      }
+      render();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONFIG.CONCURRENCY, queue.length) }, worker));
+
+  try { if (wakeLock) await wakeLock.release(); } catch (e) {}
+  uploading = false;
+  render();
+
+  const failed = items.filter((i) => i.status === 'fail').length;
+  if (!failed) showDone();
+}
+
+function showDone() {
+  $('doneText').textContent = `${okCount}개의 사진이 잘 전달됐어요.`;
+  $('formView').classList.add('hidden');
+  $('doneView').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('uploadBtn').addEventListener('click', startUpload);
+$('retryBtn').addEventListener('click', () => {
+  items.filter((i) => i.status === 'fail').forEach((i) => setStatus(i, 'queued', ''));
+  startUpload();
+});
+$('moreBtn').addEventListener('click', () => {
+  items.forEach((i) => { if (i.url) URL.revokeObjectURL(i.url); });
+  items = [];
+  okCount = 0;
+  messageSent = false;
+  $('grid').innerHTML = '';
+  $('message').value = '';
+  $('doneView').classList.add('hidden');
+  $('formView').classList.remove('hidden');
+  render();
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (uploading) { e.preventDefault(); e.returnValue = ''; }
+});
+
+render();
+</script>
+</body>
+</html>
