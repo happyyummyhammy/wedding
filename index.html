@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <style>
   :root {
     --bg: #f7f3ee;
@@ -146,7 +147,7 @@ const CONFIG = {
   MAX_SIDE: 2560,        // 압축 시 긴 변 최대 픽셀
   JPEG_QUALITY: 0.85,    // 압축 품질 (0~1)
   ALLOW_VIDEO: true,     // 동영상 허용 여부
-  MAX_FILE_MB: 50,       // 무료 플랜 파일당 최대 50MB
+  MAX_FILE_MB: 500,      // 파일당 최대 용량 (Supabase 전역 한도·버킷 한도와 맞춰야 함)
   CONCURRENCY: 3,        // 동시 업로드 수
 };
 /* ============================================================ */
@@ -308,6 +309,31 @@ function dayFolder() {
 }
 
 /* ---------- 업로드 ---------- */
+const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
+
+function tusUpload(blob, path, contentType, onProgress) {
+  return new Promise((resolve, reject) => {
+    const upload = new tus.Upload(blob, {
+      endpoint: `${CONFIG.SUPABASE_URL}/storage/v1/upload/resumable`,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: {
+        authorization: `Bearer ${CONFIG.SUPABASE_KEY}`,
+        apikey: CONFIG.SUPABASE_KEY,
+        'x-upsert': 'false',
+      },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      storeFingerprintForResuming: false,
+      chunkSize: 6 * 1024 * 1024, // Supabase 요구사항: 6MB 고정
+      metadata: { bucketName: CONFIG.BUCKET, objectName: path, contentType, cacheControl: '3600' },
+      onProgress: (sent, total) => { if (onProgress && total) onProgress(sent / total); },
+      onError: reject,
+      onSuccess: () => resolve(),
+    });
+    upload.start();
+  });
+}
+
 async function uploadOne(item, guestName, message) {
   const isVideo = (item.file.type || '').startsWith('video/');
   let blob = item.file;
@@ -321,14 +347,19 @@ async function uploadOne(item, guestName, message) {
   const path = `uploads/${dayFolder()}/${uid()}.${extFor(blob, item.file)}`;
   const contentType = blob === item.file ? guessType(item.file) : 'image/jpeg';
 
-  let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { error } = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType, cacheControl: '3600', upsert: false });
-    if (!error) { lastErr = null; break; }
-    lastErr = error;
-    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  if (blob.size > RESUMABLE_THRESHOLD && window.tus) {
+    // 큰 파일(동영상·원본): 6MB씩 나눠 올리고, 끊기면 이어서 올림
+    await tusUpload(blob, path, contentType, (p) => setStatus(item, 'working', `${Math.round(p * 100)}%`));
+  } else {
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType, cacheControl: '3600', upsert: false });
+      if (!error) { lastErr = null; break; }
+      lastErr = error;
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    }
+    if (lastErr) throw lastErr;
   }
-  if (lastErr) throw lastErr;
 
   // 이름/메시지 기록 (실패해도 사진은 이미 저장됨)
   const row = { path, guest_name: guestName || null, message: null };
