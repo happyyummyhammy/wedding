@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f3ee">
-<title>우리의 결혼식 사진</title>
+<meta name="theme-color" content="#faf5f8">
+<title>종구 ♥ 인하 결혼식 사진</title>
+<meta name="description" content="귀한 걸음 해주셔서 감사합니다. 오늘의 추억을 함께 나눠주세요.">
+<meta property="og:title" content="종구 ♥ 인하 결혼식 사진 나눔">
+<meta property="og:description" content="오늘의 추억을 함께 나눠주세요">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
@@ -12,27 +16,29 @@
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <style>
   :root {
-    --bg: #f7f3ee;
+    --bg: #faf5f8;
     --card: #ffffff;
-    --ink: #3b332c;
-    --muted: #8c8178;
-    --line: #e7dfd6;
-    --accent: #b08968;
+    --ink: #3d2437;
+    --muted: #84637a;
+    --line: #efdfe9;
+    --soft: #f5e8f1;
+    --accent: #781C64;
     --accent-ink: #ffffff;
-    --ok: #6a8f6b;
+    --ok: #781C64;
     --err: #c0564b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
-    font-size: 16px; line-height: 1.6;
+    font-size: 16px; line-height: 1.6; word-break: keep-all;
     padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px);
   }
   .wrap { max-width: 480px; margin: 0 auto; }
   header { text-align: center; padding: 48px 0 28px; }
   .eyebrow { letter-spacing: .3em; font-size: 12px; color: var(--muted); }
-  h1 { font-family: "Gowun Batang", serif; font-weight: 700; font-size: 28px; margin: 12px 0 6px; }
+  h1 { font-family: "Gowun Batang", serif; font-weight: 700; font-size: 28px; margin: 12px 0 6px; color: var(--accent); }
   .date { font-family: "Gowun Batang", serif; color: var(--muted); }
   .intro { color: var(--muted); font-size: 15px; margin-top: 18px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
@@ -50,30 +56,33 @@
     font: inherit; font-weight: 600; cursor: pointer;
   }
   .btn-primary { background: var(--accent); color: var(--accent-ink); }
-  .btn-outline { background: transparent; color: var(--accent); border: 1.5px dashed var(--accent); padding: 28px 16px; flex-direction: column; }
+  .btn-outline { background: var(--soft); color: var(--accent); border: 1.5px dashed var(--accent); padding: 28px 16px; flex-direction: column; }
   .btn-outline small { font-weight: 400; color: var(--muted); }
   .btn:disabled { opacity: .5; cursor: default; }
-  .opt { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 14px 2px 0; }
+  .opt { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; color: var(--ink); margin: 16px 2px 0; cursor: pointer; }
+  .opt input { margin: 3px 0 0; flex: none; }
+  .opt small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
-  .tile { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--line); }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--soft); }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .tile .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
   .tile .st {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     font-size: 13px; color: #fff; background: rgba(0,0,0,.35); font-weight: 600;
   }
-  .tile.done .st { background: rgba(106,143,107,.55); font-size: 22px; }
+  .tile.done .st { background: rgba(120,28,100,.55); font-size: 22px; }
   .tile.fail .st { background: rgba(192,86,75,.65); }
   .tile.queued .st { background: rgba(0,0,0,.15); color: transparent; }
   .tile .rm {
     position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%;
-    border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; line-height: 26px; padding: 0; cursor: pointer;
+    border: 0; background: rgba(61,36,55,.6); color: #fff; font-size: 15px; line-height: 26px; padding: 0; cursor: pointer;
   }
+  .errbox { white-space: pre-wrap; word-break: break-all; font-size: 12px; color: var(--err); background: #fbeeec; border-radius: 8px; padding: 10px; margin: 12px 0 0; font-family: ui-monospace, Menlo, monospace; }
   .summary { font-size: 14px; color: var(--muted); margin-top: 12px; text-align: center; }
   .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 14px; }
   .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
   .thanks { text-align: center; padding: 28px 12px; }
-  .thanks h2 { font-family: "Gowun Batang", serif; font-size: 22px; margin: 0 0 8px; }
+  .thanks h2 { font-family: "Gowun Batang", serif; font-size: 22px; margin: 0 0 8px; color: var(--accent); }
   .thanks p { color: var(--muted); margin: 0 0 20px; }
   .warn { background: #fff4e5; border: 1px solid #f0d3a8; color: #8a5a1f; border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 16px; }
   .hidden { display: none !important; }
@@ -87,7 +96,7 @@
     <div class="eyebrow">OUR WEDDING DAY</div>
     <h1 id="names"></h1>
     <div class="date" id="date"></div>
-    <p class="intro">오늘 찍어주신 사진을 저희에게 나눠주세요.<br>소중한 순간을 오래 간직할게요.</p>
+    <p class="intro">귀한 걸음 해주셔서 감사합니다.<br>오늘의 추억을 함께 나눠주시면 오래 간직할게요.</p>
   </header>
 
   <div id="configWarn" class="warn hidden">
@@ -110,15 +119,16 @@
       <button class="btn btn-outline" id="pickBtn" type="button">
         <span style="font-size:28px;line-height:1">＋</span>
         <span id="pickLabel">사진 선택하기</span>
-        <small>여러 장 한 번에 선택할 수 있어요</small>
+        <small id="pickHint"></small>
       </button>
       <input id="fileInput" type="file" multiple class="hidden">
 
-      <label class="opt"><input type="checkbox" id="original"> 원본 화질로 올리기 (데이터 사용량이 많아요)</label>
+      <label class="opt"><input type="checkbox" id="original"><span>원본 화질로 올리기<small>더 선명하게 간직할 수 있어요 (와이파이 추천)</small></span></label>
 
       <div class="grid" id="grid"></div>
       <div class="bar hidden" id="bar"><div id="barFill"></div></div>
       <div class="summary" id="summary"></div>
+      <pre class="errbox hidden" id="errBox"></pre>
     </div>
 
     <button class="btn btn-primary" id="uploadBtn" type="button" disabled>사진 올리기</button>
@@ -131,7 +141,12 @@
     <button class="btn btn-primary" id="moreBtn" type="button">사진 더 올리기</button>
   </section>
 
-  <footer>업로드 중에는 이 화면을 닫지 말아주세요</footer>
+  <section id="closedView" class="card thanks hidden">
+    <h2>사진 나눔이 마감되었어요</h2>
+    <p>함께해 주시고 소중한 추억을 나눠주셔서 감사합니다.</p>
+  </section>
+
+  <footer id="footer">업로드 중에는 이 화면을 닫지 말아주세요<br><span id="untilText"></span></footer>
 </div>
 
 <script>
@@ -147,6 +162,8 @@ const CONFIG = {
   MAX_SIDE: 2560,        // 압축 시 긴 변 최대 픽셀
   JPEG_QUALITY: 0.85,    // 압축 품질 (0~1)
   ALLOW_VIDEO: true,     // 동영상 허용 여부
+  UPLOAD_UNTIL: '2026-12-21T00:00:00+09:00', // 마감 시각 (setup.sql 의 날짜와 같게)
+  MAX_FILES: 50,         // 한 번에 올릴 수 있는 최대 개수
   MAX_FILE_MB: 500,      // 파일당 최대 용량 (Supabase 전역 한도·버킷 한도와 맞춰야 함)
   CONCURRENCY: 3,        // 동시 업로드 수
 };
@@ -154,15 +171,28 @@ const CONFIG = {
 
 const $ = (id) => document.getElementById(id);
 const configured = !CONFIG.SUPABASE_URL.includes('YOUR-PROJECT') && !CONFIG.SUPABASE_KEY.includes('XXXX');
-const sb = configured ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: false } }) : null;
+const sb = configured && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: false } }) : null;
 
 $('names').textContent = CONFIG.NAMES;
 $('date').textContent = CONFIG.DATE_TEXT;
 if (!configured) $('configWarn').classList.remove('hidden');
 
+const until = new Date(CONFIG.UPLOAD_UNTIL);
+const lastDay = new Date(until.getTime() - 1);
+const lastDayText = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' }).format(lastDay);
+$('untilText').textContent = `${lastDayText}까지 올릴 수 있어요`;
+if (Date.now() >= until.getTime()) {
+  $('formView').classList.add('hidden');
+  $('closedView').classList.remove('hidden');
+  $('footer').classList.add('hidden');
+}
+
 const fileInput = $('fileInput');
 fileInput.accept = CONFIG.ALLOW_VIDEO ? 'image/*,video/*' : 'image/*';
 if (CONFIG.ALLOW_VIDEO) $('pickLabel').textContent = '사진 · 동영상 선택하기';
+$('pickHint').textContent = CONFIG.ALLOW_VIDEO
+  ? `한 번에 최대 ${CONFIG.MAX_FILES}개 · 동영상은 1개당 ${CONFIG.MAX_FILE_MB}MB까지`
+  : `한 번에 최대 ${CONFIG.MAX_FILES}개까지`;
 
 // 이름 기억 (다음에 또 올릴 때 편하게)
 try { $('guestName').value = localStorage.getItem('wedding_guest_name') || ''; } catch (e) {}
@@ -177,13 +207,16 @@ $('pickBtn').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   const files = Array.from(fileInput.files || []);
   fileInput.value = '';
-  let skipped = 0;
+  let skipped = 0, overflow = 0;
   for (const f of files) {
+    const active = items.filter((i) => i.status !== 'done').length;
+    if (active >= CONFIG.MAX_FILES) { overflow++; continue; }
     const isVideo = (f.type || '').startsWith('video/');
     if (isVideo && !CONFIG.ALLOW_VIDEO) { skipped++; continue; }
     if (isVideo && f.size > CONFIG.MAX_FILE_MB * 1024 * 1024) { skipped++; continue; }
     addItem(f);
   }
+  if (overflow) alert(`한 번에 ${CONFIG.MAX_FILES}개까지 올릴 수 있어요. ${overflow}개는 빠졌으니, 이번 사진을 올린 뒤 '사진 더 올리기'로 나머지를 올려주세요.`);
   if (skipped) alert(`${skipped}개 파일은 너무 크거나 지원하지 않는 형식이라 제외했어요. (동영상은 ${CONFIG.MAX_FILE_MB}MB 이하)`);
   render();
 });
@@ -241,7 +274,9 @@ function render() {
   $('retryBtn').classList.toggle('hidden', uploading || fail === 0);
   $('bar').classList.toggle('hidden', !uploading && done === 0);
   $('barFill').style.width = total ? `${((done + fail) / total) * 100}%` : '0';
-  $('summary').textContent = total ? `선택 ${total}개${done ? ` · 완료 ${done}` : ''}${fail ? ` · 실패 ${fail}` : ''}` : '';
+  const active = items.filter((i) => i.status !== 'done').length;
+  $('pickBtn').disabled = uploading || active >= CONFIG.MAX_FILES;
+  $('summary').textContent = total ? `선택 ${active}/${CONFIG.MAX_FILES}개${done ? ` · 완료 ${done}` : ''}${fail ? ` · 실패 ${fail}` : ''}` : '';
 }
 
 /* ---------- 이미지 압축 (한 번에 하나씩: 휴대폰 메모리 보호) ---------- */
@@ -311,10 +346,28 @@ function dayFolder() {
 /* ---------- 업로드 ---------- */
 const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
 
-function tusUpload(blob, path, contentType, onProgress) {
+function errText(e) {
+  if (!e) return '알 수 없는 오류';
+  const parts = [];
+  if (e.statusCode || e.status) parts.push(`HTTP ${e.statusCode || e.status}`);
+  const r = e.originalResponse;
+  if (r && typeof r.getStatus === 'function') {
+    try { parts.push(`HTTP ${r.getStatus()} ${r.getBody() || ''}`); } catch (_) {}
+  }
+  parts.push(e.message || String(e));
+  return parts.join(' ').slice(0, 400);
+}
+
+// 큰 파일은 Supabase 스토리지 전용 주소로 보내면 더 빠름 (안 되면 기본 주소로)
+const TUS_ENDPOINTS = [
+  CONFIG.SUPABASE_URL.replace('.supabase.co', '.storage.supabase.co') + '/storage/v1/upload/resumable',
+  CONFIG.SUPABASE_URL + '/storage/v1/upload/resumable',
+];
+
+function tusUpload(blob, path, contentType, onProgress, endpoint) {
   return new Promise((resolve, reject) => {
     const upload = new tus.Upload(blob, {
-      endpoint: `${CONFIG.SUPABASE_URL}/storage/v1/upload/resumable`,
+      endpoint,
       retryDelays: [0, 3000, 5000, 10000, 20000],
       headers: {
         authorization: `Bearer ${CONFIG.SUPABASE_KEY}`,
@@ -349,7 +402,27 @@ async function uploadOne(item, guestName, message) {
 
   if (blob.size > RESUMABLE_THRESHOLD && window.tus) {
     // 큰 파일(동영상·원본): 6MB씩 나눠 올리고, 끊기면 이어서 올림
-    await tusUpload(blob, path, contentType, (p) => setStatus(item, 'working', `${Math.round(p * 100)}%`));
+    let tusErr = null;
+    for (const endpoint of TUS_ENDPOINTS) {
+      try {
+        await tusUpload(blob, path, contentType, (p) => setStatus(item, 'working', `${Math.round(p * 100)}%`), endpoint);
+        tusErr = null;
+        break;
+      } catch (e) {
+        tusErr = e;
+        console.warn('resumable 실패:', endpoint, e);
+      }
+    }
+    if (tusErr) {
+      // 이어 올리기가 실패하면 일반 업로드로 한 번 더 시도
+      console.warn('resumable 실패, 일반 업로드로 재시도', tusErr);
+      setStatus(item, 'working', '다시 시도 중');
+      const { error } = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType, cacheControl: '3600', upsert: false });
+      if (error) {
+        const e = new Error(`[이어올리기] ${errText(tusErr)}\n[일반업로드] ${errText(error)}`);
+        throw e;
+      }
+    }
   } else {
     let lastErr;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -370,7 +443,10 @@ async function uploadOne(item, guestName, message) {
 
 async function startUpload() {
   if (uploading || !sb) return;
-  const queue = items.filter((i) => i.status === 'queued');
+  // 사진 먼저, 작은 파일부터 → 대부분이 빨리 올라가고 동영상은 마지막에
+  const isVid = (i) => (i.file.type || '').startsWith('video/');
+  const queue = items.filter((i) => i.status === 'queued')
+    .sort((a, b) => (isVid(a) - isVid(b)) || (a.file.size - b.file.size));
   if (!queue.length) return;
 
   uploading = true;
@@ -393,6 +469,11 @@ async function startUpload() {
       } catch (e) {
         console.error(e);
         setStatus(item, 'fail', e && e.message === 'too_large' ? '용량 초과' : '실패');
+        if (!(e && e.message === 'too_large')) {
+          const sizeMb = (item.file.size / 1024 / 1024).toFixed(1);
+          $('errBox').textContent = `오류 내용 (${item.file.type || '형식 모름'}, ${sizeMb}MB):\n${errText(e)}`;
+          $('errBox').classList.remove('hidden');
+        }
       }
       render();
     }

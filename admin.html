@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#faf5f8">
+<title>종구 ♥ 인하 추억 보관함</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #faf5f8; --card: #ffffff; --ink: #3d2437; --muted: #84637a;
+    --line: #efdfe9; --soft: #f5e8f1; --accent: #781C64; --accent-ink: #ffffff; --err: #b3261e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    font-size: 16px; line-height: 1.6; word-break: keep-all;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 96px);
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { text-align: center; padding: 40px 0 24px; }
+  .eyebrow { letter-spacing: .3em; font-size: 12px; color: var(--muted); }
+  h1 { font-family: "Gowun Batang", serif; font-weight: 700; font-size: 26px; margin: 10px 0 2px; color: var(--accent); }
+  .sub { color: var(--muted); font-size: 15px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .count { color: var(--muted); font-weight: 400; font-size: 15px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .narrow { max-width: 420px; margin-left: auto; margin-right: auto; }
+  .muted { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  input[type=email], input[type=password], select {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: inherit; color: var(--ink); background: #fff; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .field + .field { margin-top: 14px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px; padding: 13px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-ghost { background: var(--soft); color: var(--accent); }
+  .btn-danger { background: #fbe9e7; color: var(--err); }
+  .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; padding: 4px; }
+  .err { color: var(--err); font-size: 14px; margin: 10px 0 0; white-space: pre-wrap; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .stat .lbl { font-size: 13px; color: var(--muted); }
+  .stat .num { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .parts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .status { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  .status a { color: var(--accent); font-weight: 600; }
+  .msgs { display: grid; gap: 10px; max-height: 420px; overflow: auto; }
+  .msg { background: var(--soft); border-radius: 12px; padding: 12px 14px; }
+  .msg .who { font-weight: 600; font-size: 14px; }
+  .msg .when { color: var(--muted); font-size: 12px; margin-left: 6px; font-weight: 400; }
+  .msg p { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .gal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .gal-head h2 { margin: 0; }
+  .gal-head .row { display: flex; gap: 8px; align-items: center; }
+  .gal-head select { width: auto; padding: 8px 10px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--soft); cursor: pointer; }
+  .tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .tile .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
+  .tile .play { position: absolute; top: 6px; left: 6px; background: rgba(61,36,55,.7); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+  .tile .tag { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 4px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .chk { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); display: none; color: #fff; font-size: 14px; line-height: 20px; text-align: center; }
+  .selecting .tile .chk { display: block; }
+  .tile.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .tile.sel .chk { background: var(--accent); border-color: var(--accent); }
+  .tile.sel .chk::after { content: "✓"; }
+  .more { margin-top: 14px; }
+  .selbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 16px); width: min(560px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 24px rgba(61,36,55,.15); }
+  .selbar span { flex: 1; font-size: 14px; font-weight: 600; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OUR WEDDING ARCHIVE</div>
+    <h1 id="names"></h1>
+    <div class="sub">추억 보관함</div>
+  </header>
+
+  <section id="loginView" class="card narrow hidden">
+    <h2>로그인</h2>
+    <p class="muted">Supabase에 만든 관리자 계정으로 로그인하세요.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">이메일</label>
+        <input id="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">비밀번호</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary block" type="submit" id="loginBtn" style="margin-top:18px">로그인</button>
+    </form>
+    <p class="err hidden" id="loginErr"></p>
+  </section>
+
+  <section id="noticeView" class="card narrow hidden">
+    <h2 id="noticeTitle"></h2>
+    <p class="muted" id="noticeText"></p>
+    <button class="btn btn-ghost sm" id="noticeLogout" type="button">다른 계정으로 로그인</button>
+  </section>
+
+  <section id="mainView" class="hidden">
+    <div class="topbar">
+      <span id="whoami"></span>
+      <span>
+        <button class="link" id="refreshBtn" type="button">새로고침</button>
+        <button class="link" id="logoutBtn" type="button">로그아웃</button>
+      </span>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>전부 내려받기</h2>
+      <div id="folderBox" class="hidden">
+        <p class="muted">폴더를 고르면 사진·동영상이 그 폴더에 바로 저장돼요. 파일 이름은 "올린 시간_이름"이고, 축하 메시지는 엑셀 파일로 같이 저장돼요. 다시 누르면 새로 올라온 것만 받아요.</p>
+        <button class="btn btn-primary" id="folderBtn" type="button">폴더 골라서 저장하기</button>
+      </div>
+      <div id="zipBox" style="margin-top:14px">
+        <p class="muted" id="zipHint"></p>
+        <div class="parts" id="parts"></div>
+      </div>
+      <div class="bar hidden" id="dlBar"><div id="dlFill"></div></div>
+      <p class="status" id="dlStatus"></p>
+    </div>
+
+    <div class="card">
+      <h2>축하 메시지 <span class="count" id="msgCount"></span></h2>
+      <div class="msgs" id="msgs"></div>
+    </div>
+
+    <div class="card">
+      <div class="gal-head">
+        <h2>사진 · 동영상 <span class="count" id="galCount"></span></h2>
+        <div class="row">
+          <select id="guestFilter" aria-label="올린 사람"></select>
+          <button class="btn btn-ghost sm" id="selBtn" type="button">선택</button>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <button class="btn btn-ghost block more hidden" id="moreBtn" type="button">더 보기</button>
+    </div>
+  </section>
+</div>
+
+<div class="selbar hidden" id="selBar">
+  <span id="selCount">0개 선택</span>
+  <button class="btn btn-ghost sm" id="selZip" type="button">받기</button>
+  <button class="btn btn-danger sm" id="selDel" type="button">삭제</button>
+  <button class="btn btn-ghost sm" id="selCancel" type="button">취소</button>
+</div>
+
+<script>
+const CONFIG = {
+  SUPABASE_URL: 'https://qfjfcenojuvsucsdzbyl.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_uPS-f7X7DC-F5hw7I0JRzg_XfHwmBO3',
+  BUCKET: 'wedding',
+  NAMES: '종구 ♥ 인하',
+  ZIP_PREFIX: '종구인하_결혼식',
+  PAGE_SIZE: 60,
+  PART_MB: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 200 : 500,
+};
+
+const $ = (id) => document.getElementById(id);
+const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
+const sb = window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY) : null;
+$('names').textContent = CONFIG.NAMES;
+
+let files = [];
+let messages = [];
+let filtered = [];
+let shown = 0;
+let selecting = false;
+const selected = new Set();
+let busy = false;
+
+/* ---------- 유틸 ---------- */
+function fmtSize(b) {
+  if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(2) + 'GB';
+  if (b >= 1024 ** 2) return (b / 1024 ** 2).toFixed(1) + 'MB';
+  return Math.max(1, Math.round(b / 1024)) + 'KB';
+}
+function kstParts(iso) {
+  return Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(new Date(iso || Date.now())).map((p) => [p.type, p.value]));
+}
+function kstStamp(iso) { const p = kstParts(iso); return `${p.year}${p.month}${p.day}_${p.hour}${p.minute}${p.second}`; }
+function kstLabel(iso) { const p = kstParts(iso); return `${Number(p.month)}/${Number(p.day)} ${p.hour}:${p.minute}`; }
+const safeName = (s) => (s || '익명').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim().slice(0, 30) || '익명';
+const csvCell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+const isVideo = (f) => (f.type || '').startsWith('video/') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.path);
+
+function messagesCsv() {
+  const rows = messages.slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  return '﻿' + ['시간,이름,메시지', ...rows.map((m) =>
+    [kstLabel(m.created_at), m.guest_name || '익명', m.message].map(csvCell).join(','))].join('\n');
+}
+
+function progress(doneN, total, text) {
+  show('dlBar', total > 0);
+  $('dlFill').style.width = total ? `${(doneN / total) * 100}%` : '0';
+  if (text != null) $('dlStatus').textContent = text;
+}
+function setStatusLink(text, href, filename) {
+  const st = $('dlStatus');
+  st.textContent = text + ' ';
+  const a = document.createElement('a');
+  a.href = href; a.download = filename; a.textContent = '저장이 안 됐으면 여기를 누르세요';
+  st.appendChild(a);
+}
+
+/* ---------- 로그인 ---------- */
+async function init() {
+  if (!sb) {
+    show('noticeView'); $('noticeTitle').textContent = '페이지를 불러오지 못했어요';
+    $('noticeText').textContent = '인터넷 연결을 확인하고 새로고침 해주세요.'; show('noticeLogout', false);
+    return;
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) await enter(session); else show('loginView');
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  show('loginErr', false);
+  $('loginBtn').disabled = true;
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  $('loginBtn').disabled = false;
+  if (error) {
+    $('loginErr').textContent = '이메일 또는 비밀번호가 맞지 않아요.';
+    show('loginErr');
+    return;
+  }
+  await enter(data.session);
+});
+
+async function logout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+$('logoutBtn').addEventListener('click', logout);
+$('noticeLogout').addEventListener('click', logout);
+$('refreshBtn').addEventListener('click', () => loadAll());
+
+async function enter(session) {
+  show('loginView', false);
+  const { data: ok, error } = await sb.rpc('is_wedding_admin');
+  if (error || !ok) {
+    show('noticeView');
+    $('noticeTitle').textContent = '관리자로 등록되지 않은 계정이에요';
+    $('noticeText').textContent = error
+      ? `admin-setup.sql 을 실행했는지 확인해주세요.\n(${error.message})`
+      : `${session.user.email} 이(가) admin-setup.sql 의 이메일 목록에 있는지 확인해주세요.`;
+    return;
+  }
+  $('whoami').textContent = session.user.email;
+  show('mainView');
+  await loadAll();
+}
+
+/* ---------- 데이터 불러오기 ---------- */
+async function listAll(prefix) {
+  const out = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await sb.storage.from(CONFIG.BUCKET).list(prefix, { limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } });
+    if (error) throw error;
+    for (const e of data) {
+      if (e.name === '.emptyFolderPlaceholder') continue;
+      const full = `${prefix}/${e.name}`;
+      if (e.id === null) out.push(...(await listAll(full)));
+      else out.push({ path: full, created_at: e.created_at, size: e.metadata?.size || 0, type: e.metadata?.mimetype || '' });
+    }
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
+async function fetchMeta() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('uploads').select('path, guest_name, message, created_at')
+      .order('created_at', { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
+async function loadAll() {
+  $('dlStatus').textContent = '불러오는 중…';
+  try {
+    const [objs, meta] = await Promise.all([listAll('uploads'), fetchMeta()]);
+    const byPath = new Map(meta.map((m) => [m.path, m]));
+    files = objs.map((o) => {
+      const m = byPath.get(o.path);
+      const ext = (o.path.match(/\.[^./]+$/) || ['.jpg'])[0].toLowerCase();
+      const shortId = o.path.split('/').pop().replace(/\.[^.]+$/, '').slice(0, 8);
+      const created = o.created_at || m?.created_at;
+      return { ...o, created_at: created, guest: m?.guest_name || '', dlName: `${kstStamp(created)}_${safeName(m?.guest_name)}_${shortId}${ext}` };
+    }).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    messages = meta.filter((m) => m.message);
+
+    const urls = new Map();
+    for (let i = 0; i < files.length; i += 500) {
+      const { data, error } = await sb.storage.from(CONFIG.BUCKET).createSignedUrls(files.slice(i, i + 500).map((f) => f.path), 60 * 60 * 6);
+      if (error) throw error;
+      for (const d of data) if (d.signedUrl) urls.set(d.path, d.signedUrl);
+    }
+    files.forEach((f) => { f.url = urls.get(f.path); });
+
+    selected.clear();
+    renderStats(); renderMessages(); renderFilter(); applyFilter(); renderParts();
+    $('dlStatus').textContent = '';
+    show('dlBar', false);
+  } catch (e) {
+    console.error(e);
+    $('dlStatus').textContent = `불러오지 못했어요: ${e.message || e}`;
+  }
+}
+
+/* ---------- 화면 ---------- */
+function renderStats() {
+  const vids = files.filter(isVideo).length;
+  const total = files.reduce((s, f) => s + (f.size || 0), 0);
+  const guests = new Set(files.map((f) => f.guest).filter(Boolean)).size;
+  const items = [['사진', `${files.length - vids}장`], ['동영상', `${vids}개`], ['보내준 사람', `${guests}명`], ['전체 용량', fmtSize(total)]];
+  $('stats').replaceChildren(...items.map(([l, n]) => {
+    const d = document.createElement('div'); d.className = 'stat';
+    const a = document.createElement('div'); a.className = 'lbl'; a.textContent = l;
+    const b = document.createElement('div'); b.className = 'num'; b.textContent = n;
+    d.append(a, b); return d;
+  }));
+}
+
+function renderMessages() {
+  $('msgCount').textContent = messages.length ? `${messages.length}개` : '';
+  if (!messages.length) {
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = '아직 남겨진 메시지가 없어요.';
+    $('msgs').replaceChildren(p); return;
+  }
+  const rows = messages.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  $('msgs').replaceChildren(...rows.map((m) => {
+    const d = document.createElement('div'); d.className = 'msg';
+    const who = document.createElement('div'); who.className = 'who'; who.textContent = m.guest_name || '익명';
+    const when = document.createElement('span'); when.className = 'when'; when.textContent = kstLabel(m.created_at);
+    who.appendChild(when);
+    const p = document.createElement('p'); p.textContent = m.message;
+    d.append(who, p); return d;
+  }));
+}
+
+function renderFilter() {
+  const counts = new Map();
+  files.forEach((f) => counts.set(f.guest || '', (counts.get(f.guest || '') || 0) + 1));
+  const sel = $('guestFilter');
+  const prev = sel.options.length ? sel.value : '__all';
+  const opts = [['__all', `전체 (${files.length})`], ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([g, n]) => [g, `${g || '이름 없음'} (${n})`])];
+  sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }));
+  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+}
+$('guestFilter').addEventListener('change', applyFilter);
+
+function applyFilter() {
+  const g = $('guestFilter').value;
+  filtered = g === '__all' ? files : files.filter((f) => (f.guest || '') === g);
+  $('galCount').textContent = `${filtered.length}개`;
+  $('grid').replaceChildren();
+  shown = 0;
+  renderMore();
+}
+
+function makeTile(f) {
+  const t = document.createElement('div');
+  t.className = 'tile' + (selected.has(f.path) ? ' sel' : '');
+  t.dataset.path = f.path;
+  if (isVideo(f)) {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'metadata';
+    if (f.url) v.src = f.url + '#t=0.1';
+    t.appendChild(v);
+    const b = document.createElement('span'); b.className = 'play'; b.textContent = '▶ 동영상'; t.appendChild(b);
+  } else {
+    const img = document.createElement('img');
+    img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+    img.onerror = () => { img.remove(); const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = '미리보기 없음'; t.prepend(ph); };
+    if (f.url) img.src = f.url;
+    t.appendChild(img);
+  }
+  const tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = `${f.guest || '이름 없음'} · ${kstLabel(f.created_at)}`;
+  const chk = document.createElement('span'); chk.className = 'chk';
+  t.append(tag, chk);
+  t.addEventListener('click', () => {
+    if (selecting) {
+      if (selected.has(f.path)) selected.delete(f.path); else selected.add(f.path);
+      t.classList.toggle('sel', selected.has(f.path));
+      updateSelBar();
+    } else if (f.url) {
+      window.open(f.url, '_blank', 'noopener');
+    }
+  });
+  return t;
+}
+
+function renderMore() {
+  const next = filtered.slice(shown, shown + CONFIG.PAGE_SIZE);
+  next.forEach((f) => $('grid').appendChild(makeTile(f)));
+  shown += next.length;
+  show('moreBtn', shown < filtered.length);
+  $('moreBtn').textContent = `더 보기 (${filtered.length - shown}개 남음)`;
+  if (!filtered.length) {
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = '아직 올라온 사진이 없어요.';
+    $('grid').replaceChildren(p);
+  }
+}
+$('moreBtn').addEventListener('click', renderMore);
+
+/* ---------- 선택 모드 ---------- */
+function setSelecting(on) {
+  selecting = on;
+  if (!on) { selected.clear(); document.querySelectorAll('.tile.sel').forEach((t) => t.classList.remove('sel')); }
+  document.body.classList.toggle('selecting', on);
+  $('selBtn').textContent = on ? '선택 끝' : '선택';
+  show('selBar', on);
+  updateSelBar();
+}
+function updateSelBar() {
+  const list = files.filter((f) => selected.has(f.path));
+  const size = list.reduce((s, f) => s + (f.size || 0), 0);
+  $('selCount').textContent = `${list.length}개 선택${list.length ? ` · ${fmtSize(size)}` : ''}`;
+  $('selZip').disabled = $('selDel').disabled = !list.length;
+}
+$('selBtn').addEventListener('click', () => setSelecting(!selecting));
+$('selCancel').addEventListener('click', () => setSelecting(false));
+
+$('selZip').addEventListener('click', () => {
+  const list = files.filter((f) => selected.has(f.path));
+  const size = list.reduce((s, f) => s + (f.size || 0), 0);
+  if (size > CONFIG.PART_MB * 1024 * 1024) {
+    alert(`한 번에 ${CONFIG.PART_MB}MB까지 받을 수 있어요. 조금 덜 선택해주세요.`);
+    return;
+  }
+  if (list.length === 1 && list[0].url) { downloadSingle(list[0]); return; }
+  zipAndSave(list, `${CONFIG.ZIP_PREFIX}_선택.zip`, false);
+});
+
+$('selDel').addEventListener('click', async () => {
+  const list = files.filter((f) => selected.has(f.path));
+  if (!list.length || busy) return;
+  if (!confirm(`${list.length}개를 삭제할까요? 삭제하면 되돌릴 수 없어요.`)) return;
+  busy = true;
+  try {
+    const paths = list.map((f) => f.path);
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await sb.storage.from(CONFIG.BUCKET).remove(paths.slice(i, i + 100));
+      if (error) throw error;
+      await sb.from('uploads').delete().in('path', paths.slice(i, i + 100));
+    }
+    $('dlStatus').textContent = `${paths.length}개를 삭제했어요.`;
+    setSelecting(false);
+    busy = false;
+    await loadAll();
+  } catch (e) {
+    console.error(e);
+    alert(`삭제하지 못했어요: ${e.message || e}`);
+  } finally {
+    busy = false;
+  }
+});
+
+/* ---------- 다운로드 ---------- */
+async function fetchBlob(f) {
+  const { data, error } = await sb.storage.from(CONFIG.BUCKET).download(f.path);
+  if (error) throw error;
+  return data;
+}
+
+async function downloadSingle(f) {
+  try {
+    const blob = await fetchBlob(f);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = f.dlName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { alert(`받지 못했어요: ${e.message || e}`); }
+}
+
+async function runPool(list, worker, n = 3) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) { const item = list[i++]; await worker(item); }
+  }));
+}
+
+// 1) 폴더에 바로 저장 (컴퓨터 크롬·엣지)
+const canFolder = 'showDirectoryPicker' in window;
+show('folderBox', canFolder);
+
+$('folderBtn').addEventListener('click', async () => {
+  if (busy || !files.length) return;
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'wedding-photos', mode: 'readwrite' }); } catch (e) { return; }
+  busy = true; $('folderBtn').disabled = true;
+  let saved = 0, skipped = 0, failed = 0;
+  const total = files.length;
+  const report = () => progress(saved + skipped + failed, total, `저장 ${saved} · 이미 있음 ${skipped}${failed ? ` · 실패 ${failed}` : ''} / 전체 ${total}`);
+  report();
+  await runPool(files, async (f) => {
+    try {
+      let exists = false;
+      try { await dir.getFileHandle(f.dlName); exists = true; } catch (_) {}
+      if (exists) { skipped++; }
+      else {
+        const blob = await fetchBlob(f);
+        const fh = await dir.getFileHandle(f.dlName, { create: true });
+        const w = await fh.createWritable();
+        await w.write(blob); await w.close();
+        saved++;
+      }
+    } catch (e) { console.error(f.path, e); failed++; }
+    report();
+  });
+  try {
+    const fh = await dir.getFileHandle('축하메시지.csv', { create: true });
+    const w = await fh.createWritable(); await w.write(new Blob([messagesCsv()], { type: 'text/csv' })); await w.close();
+  } catch (e) { console.error(e); }
+  $('dlStatus').textContent = `완료! 새로 ${saved}개 저장, ${skipped}개는 이미 있었어요.${failed ? ` ${failed}개 실패 — 한 번 더 누르면 실패한 것만 다시 받아요.` : ''}`;
+  busy = false; $('folderBtn').disabled = false;
+});
+
+// 2) ZIP 으로 나눠 받기 (모든 브라우저)
+function makeParts(list) {
+  const limit = CONFIG.PART_MB * 1024 * 1024;
+  const parts = []; let cur = [], size = 0;
+  for (const f of list) {
+    if (cur.length && size + (f.size || 0) > limit) { parts.push(cur); cur = []; size = 0; }
+    cur.push(f); size += f.size || 0;
+  }
+  if (cur.length) parts.push(cur);
+  return parts;
+}
+
+function renderParts() {
+  const parts = makeParts(files);
+  if (!files.length) { $('zipHint').textContent = '아직 올라온 사진이 없어요.'; $('parts').replaceChildren(); return; }
+  $('zipHint').textContent = parts.length > 1
+    ? `${canFolder ? '또는 ' : ''}ZIP 파일 ${parts.length}개로 나눠서 받아요. 하나씩 눌러주세요. (파일당 최대 ${CONFIG.PART_MB}MB)`
+    : `${canFolder ? '또는 ' : ''}ZIP 파일 하나로 받아요. 축하 메시지 엑셀 파일도 같이 들어 있어요.`;
+  $('parts').replaceChildren(...parts.map((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-ghost sm';
+    const size = p.reduce((s, f) => s + (f.size || 0), 0);
+    b.textContent = `ZIP ${i + 1} · ${p.length}개 · ${fmtSize(size)}`;
+    b.addEventListener('click', () => zipAndSave(p, parts.length > 1 ? `${CONFIG.ZIP_PREFIX}_${i + 1}.zip` : `${CONFIG.ZIP_PREFIX}.zip`, i === 0, b));
+    return b;
+  }));
+}
+
+async function zipAndSave(list, filename, withCsv, btn) {
+  if (busy) return;
+  if (!window.JSZip) { alert('압축 도구를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.'); return; }
+  busy = true; if (btn) btn.disabled = true;
+  const zip = new JSZip();
+  let got = 0, failed = 0;
+  const total = list.length;
+  progress(0, total, `내려받는 중… 0 / ${total}`);
+  await runPool(list, async (f) => {
+    try { zip.file(f.dlName, await fetchBlob(f), { binary: true }); got++; }
+    catch (e) { console.error(f.path, e); failed++; }
+    progress(got + failed, total, `내려받는 중… ${got + failed} / ${total}${failed ? ` (실패 ${failed})` : ''}`);
+  });
+  if (withCsv) zip.file('축하메시지.csv', messagesCsv());
+  try {
+    const out = await zip.generateAsync({ type: 'blob', compression: 'STORE', streamFiles: true },
+      (m) => progress(m.percent, 100, `압축 파일 만드는 중… ${Math.round(m.percent)}%`));
+    const url = URL.createObjectURL(out);
+    const a = document.createElement('a'); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    progress(1, 1);
+    setStatusLink(`${filename} 준비 완료 (${got}개${failed ? `, 실패 ${failed}개` : ''}).`, url, filename);
+    setTimeout(() => URL.revokeObjectURL(url), 30 * 60 * 1000);
+    if (btn) btn.textContent = `✓ ${btn.textContent.replace(/^✓ /, '')}`;
+  } catch (e) {
+    console.error(e);
+    $('dlStatus').textContent = `압축 파일을 만들지 못했어요: ${e.message || e}`;
+  } finally {
+    busy = false; if (btn) btn.disabled = false;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
