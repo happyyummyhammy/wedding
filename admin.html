@@ -134,6 +134,14 @@
         <p class="muted">폴더를 고르면 사진·동영상이 그 폴더에 바로 저장돼요. 파일 이름은 "올린 시간_이름"이고, 축하 메시지는 엑셀 파일로 같이 저장돼요. 다시 누르면 새로 올라온 것만 받아요.</p>
         <button class="btn btn-primary" id="folderBtn" type="button">폴더 골라서 저장하기</button>
       </div>
+      <div id="directBox" class="hidden">
+        <p class="muted">휴대폰에 바로 저장돼요(다운로드 폴더 → 갤러리에서 보여요). 처음에 "여러 파일 다운로드" 허용 창이 뜨면 허용을 눌러주세요.</p>
+        <button class="btn btn-primary" id="directBtn" type="button">휴대폰에 전부 저장</button>
+      </div>
+      <div id="shareBox" class="hidden">
+        <p class="muted" id="shareHint"></p>
+        <div class="parts" id="shareParts"></div>
+      </div>
       <div id="zipBox" style="margin-top:14px">
         <p class="muted" id="zipHint"></p>
         <div class="parts" id="parts"></div>
@@ -331,7 +339,7 @@ async function loadAll() {
     files.forEach((f) => { f.url = urls.get(f.path); });
 
     selected.clear();
-    renderStats(); renderMessages(); renderFilter(); applyFilter(); renderParts();
+    renderStats(); renderMessages(); renderFilter(); applyFilter(); renderParts(); renderShareParts();
     $('dlStatus').textContent = '';
     show('dlBar', false);
   } catch (e) {
@@ -468,6 +476,8 @@ $('selZip').addEventListener('click', () => {
   const list = files.filter((f) => selected.has(f.path));
   if (!list.length || busy) return;
   const size = list.reduce((s, f) => s + (f.size || 0), 0);
+  if (useDirect) { directDownloads(list); return; }
+  if (useShare) { renderShareParts(list, true); $('shareBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (list.length === 1) { downloadSingle(list[0]); return; }
   if (canFolder) { saveToFolder(list); return; }
   if (size <= CONFIG.PART_MB * 1024 * 1024) { zipAndSave(list, `${CONFIG.ZIP_PREFIX}_선택.zip`, true); return; }
@@ -526,7 +536,119 @@ async function runPool(list, worker, n = 3) {
 
 // 1) 폴더에 바로 저장 (컴퓨터 크롬·엣지)
 const canFolder = 'showDirectoryPicker' in window;
-show('folderBox', canFolder);
+
+// 0) 휴대폰: 공유 창으로 사진첩에 바로 저장
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const useShare = isIOS && (() => {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] })); }
+  catch (_) { return false; }
+})();
+show('shareBox', useShare);
+const useDirect = isMobile && !useShare;
+show('directBox', useDirect);
+$('directBtn').addEventListener('click', () => directDownloads(files));
+
+// 안드로이드 등: 파일마다 바로 다운로드 (메모리에 모으지 않음)
+async function directDownloads(list) {
+  if (busy || !list.length) return;
+  busy = true; $('directBtn').disabled = true;
+  let n = 0, failed = 0;
+  const report = () => progress(n, list.length, `저장 중… ${n} / ${list.length}${failed ? ` (실패 ${failed})` : ''} — 다운로드 허용 창이 뜨면 허용을 눌러주세요`);
+  report();
+  for (const f of list) {
+    try {
+      const { data, error } = await sb.storage.from(CONFIG.BUCKET).createSignedUrl(f.path, 60 * 60, { download: f.dlName });
+      if (error) throw error;
+      const a = document.createElement('a');
+      a.href = data.signedUrl; a.download = f.dlName; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { console.error(f.path, e); failed++; }
+    n++; report();
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  $('dlStatus').textContent = `${list.length - failed}개 저장을 시작했어요. 알림창이나 다운로드 폴더에서 진행 상황을 볼 수 있어요.${failed ? ` ${failed}개는 실패했어요.` : ''}`;
+  busy = false; $('directBtn').disabled = false;
+}
+const SHARE_MAX_FILES = 20;
+const SHARE_MAX_MB = 150;
+
+function makeShareBatches(list) {
+  const limit = SHARE_MAX_MB * 1024 * 1024;
+  const out = []; let cur = [], size = 0;
+  for (const f of list) {
+    if (cur.length && (cur.length >= SHARE_MAX_FILES || size + (f.size || 0) > limit)) { out.push(cur); cur = []; size = 0; }
+    cur.push(f); size += f.size || 0;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+async function prepareFiles(list, onProgress) {
+  const out = new Array(list.length);
+  let n = 0;
+  await runPool(list.map((f, idx) => ({ f, idx })), async ({ f, idx }) => {
+    const blob = await fetchBlob(f);
+    out[idx] = new File([blob], f.dlName, { type: f.type || blob.type || 'application/octet-stream' });
+    n++; onProgress(n);
+  });
+  if (navigator.canShare && !navigator.canShare({ files: out })) throw new Error('이 휴대폰에서 저장할 수 없는 파일 형식이 있어요');
+  return out;
+}
+
+function renderShareParts(list = files, isSelection = false) {
+  if (!useShare) return;
+  const batches = makeShareBatches(list);
+  if (!list.length) { $('shareHint').textContent = '아직 올라온 사진이 없어요.'; $('shareParts').replaceChildren(); return; }
+  $('shareHint').textContent = (isSelection ? `선택한 ${list.length}개를 ` : '') +
+    `사진첩에 저장할 묶음 ${batches.length}개로 나눴어요. 묶음을 누르면 준비되고, 한 번 더 누르면 공유 창이 떠요. 거기서 "이미지 저장"(동영상이 섞이면 "항목 저장")을 누르면 사진 앱에 들어가요.`;
+  const buttons = batches.map((batch, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-ghost sm';
+    const vids = batch.filter(isVideo).length;
+    const label = `묶음 ${i + 1} · ${batch.length}개${vids ? ` (영상 ${vids})` : ''}`;
+    b.textContent = label;
+    let prepared = null;
+    b.addEventListener('click', async () => {
+      if (prepared) {
+        try {
+          await navigator.share({ files: prepared });
+          prepared = null;
+          b.className = 'btn btn-ghost sm';
+          b.textContent = `✓ ${label}`;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+          if (e && e.name === 'NotAllowedError') { $('dlStatus').textContent = '저장 창이 막혔어요. 같은 버튼을 한 번 더 눌러주세요.'; return; }
+          alert(`저장하지 못했어요: ${e.message || e}`);
+        }
+        return;
+      }
+      if (busy) return;
+      busy = true; b.disabled = true;
+      try {
+        prepared = await prepareFiles(batch, (n) => { b.textContent = `준비 중… ${n}/${batch.length}`; });
+        b.className = 'btn btn-primary sm';
+        b.textContent = `${label} · 눌러서 저장`;
+        $('dlStatus').textContent = `묶음 ${i + 1} 준비 완료. 버튼을 한 번 더 누르세요.`;
+      } catch (e) {
+        console.error(e);
+        prepared = null; b.textContent = label;
+        alert(`준비하지 못했어요: ${e.message || e}`);
+      } finally {
+        busy = false; b.disabled = false;
+      }
+    });
+    return b;
+  });
+  if (isSelection) {
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'link'; back.textContent = '전체로 돌아가기';
+    back.addEventListener('click', () => renderShareParts());
+    buttons.push(back);
+  }
+  $('shareParts').replaceChildren(...buttons);
+}
+show('folderBox', canFolder && !isMobile);
 
 $('folderBtn').addEventListener('click', () => saveToFolder(files));
 
@@ -591,6 +713,7 @@ function renderParts(list = files, isSelection = false) {
     b.addEventListener('click', () => zipAndSave(p, parts.length > 1 ? `${prefix}_${i + 1}.zip` : `${prefix}.zip`, i === 0, b));
     return b;
   }));
+  if (isMobile && !isSelection) $('zipHint').textContent = parts.length > 1 ? `ZIP 파일 ${parts.length}개로도 받을 수 있어요 (컴퓨터 추천).` : 'ZIP 파일로도 받을 수 있어요 (컴퓨터 추천).';
   if (isSelection) {
     const back = document.createElement('button');
     back.type = 'button'; back.className = 'link'; back.textContent = '전체 받기로 돌아가기';
