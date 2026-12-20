@@ -82,6 +82,23 @@
   .more { margin-top: 14px; }
   .selbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 16px); width: min(560px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 24px rgba(61,36,55,.15); }
   .selbar span { flex: 1; font-size: 14px; font-weight: 600; }
+  .overall { background: var(--soft); border-radius: 12px; padding: 12px 14px; margin-bottom: 4px; }
+  .overall-text { font-size: 14px; font-weight: 600; color: var(--accent); }
+  .overall .bar, .batch .bar { margin-top: 8px; background: #fff; }
+  .batch { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .batch.ready { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .batch.done .thumbs { opacity: .45; }
+  .batch-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .batch-title { font-weight: 700; font-size: 15px; }
+  .batch-meta { font-size: 12px; color: var(--muted); }
+  .batch-head .btn { white-space: nowrap; flex: none; }
+  .thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-top: 10px; }
+  .thumbs .th { position: relative; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--soft); }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumbs .vb { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--accent); }
+  .batch-status { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .batch.ready .batch-status { color: var(--accent); font-weight: 600; }
+  .batch.error .batch-status { color: var(--err); }
   @media (max-width: 520px) { .selbar { flex-wrap: wrap; } .selbar span { flex: 1 1 100%; } .selbar .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; } }
   .hidden { display: none !important; }
 </style>
@@ -140,7 +157,11 @@
       </div>
       <div id="shareBox" class="hidden">
         <p class="muted" id="shareHint"></p>
-        <div class="parts" id="shareParts"></div>
+        <div class="overall hidden" id="shareOverall">
+          <div class="overall-text" id="shareOverallText"></div>
+          <div class="bar"><div id="shareOverallFill"></div></div>
+        </div>
+        <div id="shareParts"></div>
       </div>
       <div id="zipBox" style="margin-top:14px">
         <p class="muted" id="zipHint"></p>
@@ -584,69 +605,166 @@ function makeShareBatches(list) {
   return out;
 }
 
-async function prepareFiles(list, onProgress) {
-  const out = new Array(list.length);
-  let n = 0;
-  await runPool(list.map((f, idx) => ({ f, idx })), async ({ f, idx }) => {
-    const blob = await fetchBlob(f);
-    out[idx] = new File([blob], f.dlName, { type: f.type || blob.type || 'application/octet-stream' });
-    n++; onProgress(n);
-  });
-  if (navigator.canShare && !navigator.canShare({ files: out })) throw new Error('이 휴대폰에서 저장할 수 없는 파일 형식이 있어요');
-  return out;
+// 받는 바이트를 세면서 파일 하나 내려받기 (진행률 표시용)
+async function fetchWithProgress(f, onBytes) {
+  try {
+    if (!f.url) throw new Error('no url');
+    const res = await fetch(f.url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const type = res.headers.get('content-type') || f.type || '';
+    if (!res.body || !res.body.getReader) { const blob = await res.blob(); onBytes(blob.size); return blob; }
+    const reader = res.body.getReader();
+    const chunks = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); onBytes(value.byteLength);
+    }
+    return new Blob(chunks, { type });
+  } catch (e) {
+    const blob = await fetchBlob(f); // 주소가 만료됐거나 막히면 기본 방식으로
+    onBytes(blob.size);
+    return blob;
+  }
+}
+
+let shareState = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
 }
 
 function renderShareParts(list = files, isSelection = false) {
   if (!useShare) return;
-  const batches = makeShareBatches(list);
-  if (!list.length) { $('shareHint').textContent = '아직 올라온 사진이 없어요.'; $('shareParts').replaceChildren(); return; }
-  $('shareHint').textContent = (isSelection ? `선택한 ${list.length}개를 ` : '') +
-    `사진첩에 저장할 묶음 ${batches.length}개로 나눴어요. 묶음을 누르면 준비되고, 한 번 더 누르면 공유 창이 떠요. 거기서 "이미지 저장"(동영상이 섞이면 "항목 저장")을 누르면 사진 앱에 들어가요.`;
-  const buttons = batches.map((batch, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn btn-ghost sm';
-    const vids = batch.filter(isVideo).length;
-    const label = `묶음 ${i + 1} · ${batch.length}개${vids ? ` (영상 ${vids})` : ''}`;
-    b.textContent = label;
-    let prepared = null;
-    b.addEventListener('click', async () => {
-      if (prepared) {
-        try {
-          await navigator.share({ files: prepared });
-          prepared = null;
-          b.className = 'btn btn-ghost sm';
-          b.textContent = `✓ ${label}`;
-        } catch (e) {
-          if (e && e.name === 'AbortError') return;
-          if (e && e.name === 'NotAllowedError') { $('dlStatus').textContent = '저장 창이 막혔어요. 같은 버튼을 한 번 더 눌러주세요.'; return; }
-          alert(`저장하지 못했어요: ${e.message || e}`);
-        }
-        return;
-      }
-      if (busy) return;
-      busy = true; b.disabled = true;
-      try {
-        prepared = await prepareFiles(batch, (n) => { b.textContent = `준비 중… ${n}/${batch.length}`; });
-        b.className = 'btn btn-primary sm';
-        b.textContent = `${label} · 눌러서 저장`;
-        $('dlStatus').textContent = `묶음 ${i + 1} 준비 완료. 버튼을 한 번 더 누르세요.`;
-      } catch (e) {
-        console.error(e);
-        prepared = null; b.textContent = label;
-        alert(`준비하지 못했어요: ${e.message || e}`);
-      } finally {
-        busy = false; b.disabled = false;
-      }
-    });
-    return b;
-  });
-  if (isSelection) {
-    const back = document.createElement('button');
-    back.type = 'button'; back.className = 'link'; back.textContent = '전체로 돌아가기';
-    back.addEventListener('click', () => renderShareParts());
-    buttons.push(back);
+  if (!list.length) {
+    $('shareHint').textContent = '아직 올라온 사진이 없어요.';
+    $('shareParts').replaceChildren(); show('shareOverall', false); return;
   }
-  $('shareParts').replaceChildren(...buttons);
+  const batches = makeShareBatches(list).map((l, i) => ({
+    list: l, i, state: 'idle', prepared: null, got: 0, n: 0,
+    total: l.reduce((s, f) => s + (f.size || 0), 0),
+  }));
+  shareState = { batches, totalFiles: list.length };
+  $('shareHint').textContent = (isSelection ? `선택한 ${list.length}개를 ` : `${list.length}개를 `) +
+    `${batches.length}묶음으로 나눴어요. 아이폰은 한 번에 저장할 수 있는 양이 정해져 있어서 묶음마다 "사진첩에 저장"을 눌러야 해요. 한 묶음을 저장하면 다음 묶음이 자동으로 준비돼요.`;
+  const nodes = batches.map(buildBatchCard);
+  if (isSelection) {
+    const back = el('button', 'link', '전체로 돌아가기');
+    back.type = 'button'; back.style.marginTop = '10px';
+    back.addEventListener('click', () => renderShareParts());
+    nodes.push(back);
+  }
+  $('shareParts').replaceChildren(...nodes);
+  show('shareOverall');
+  updateOverall();
+}
+
+function buildBatchCard(b) {
+  const first = b.list[0], last = b.list[b.list.length - 1];
+  const vids = b.list.filter(isVideo).length;
+  const card = el('div', 'batch');
+  const head = el('div', 'batch-head');
+  const info = el('div');
+  info.append(
+    el('div', 'batch-title', `묶음 ${b.i + 1}`),
+    el('div', 'batch-meta', `${kstLabel(first.created_at)}${b.list.length > 1 ? ` ~ ${kstLabel(last.created_at).split(' ')[1]}` : ''} · 사진 ${b.list.length - vids}${vids ? ` · 영상 ${vids}` : ''} · ${fmtSize(b.total)}`),
+  );
+  const btn = el('button', 'btn btn-ghost sm', '준비하기');
+  btn.type = 'button';
+  btn.addEventListener('click', () => onBatchClick(b));
+  head.append(info, btn);
+  const thumbs = el('div', 'thumbs');
+  for (const f of b.list) {
+    const th = el('div', 'th');
+    if (isVideo(f)) th.appendChild(el('div', 'vb', '▶ 영상'));
+    else if (f.url) {
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.decoding = 'async'; img.alt = ''; img.src = f.url;
+      img.onerror = () => img.remove();
+      th.appendChild(img);
+    }
+    thumbs.appendChild(th);
+  }
+  const status = el('div', 'batch-status', '대기 중');
+  const bar = el('div', 'bar hidden'); const fill = el('div'); bar.appendChild(fill);
+  card.append(head, thumbs, bar, status);
+  Object.assign(b, { card, btn, status, bar, fill });
+  return card;
+}
+
+function updateBatch(b) {
+  b.card.className = 'batch ' + b.state;
+  const ghost = 'btn btn-ghost sm', primary = 'btn btn-primary sm';
+  b.btn.disabled = b.state === 'preparing';
+  b.bar.classList.toggle('hidden', b.state !== 'preparing');
+  if (b.state === 'idle') { b.btn.className = ghost; b.btn.textContent = '준비하기'; b.status.textContent = '대기 중'; }
+  if (b.state === 'preparing') {
+    b.btn.className = ghost; b.btn.textContent = '준비 중…';
+    const pct = b.total ? Math.min(100, Math.round((b.got / b.total) * 100)) : Math.round((b.n / b.list.length) * 100);
+    b.fill.style.width = pct + '%';
+    b.status.textContent = `불러오는 중 ${pct}% · ${b.n}/${b.list.length}개 · ${fmtSize(b.got)} / ${fmtSize(b.total)}`;
+  }
+  if (b.state === 'ready') { b.btn.className = primary; b.btn.textContent = '사진첩에 저장'; b.status.textContent = '준비 완료! "사진첩에 저장"을 누르고 "이미지 저장"(영상이 섞이면 "항목 저장")을 고르세요.'; }
+  if (b.state === 'done') { b.btn.className = ghost; b.btn.textContent = '다시 저장'; b.status.textContent = '✓ 사진첩에 저장했어요'; }
+  if (b.state === 'error') { b.btn.className = ghost; b.btn.textContent = '다시 시도'; b.status.textContent = `불러오지 못했어요: ${b.err || ''}`; }
+}
+
+function updateOverall() {
+  if (!shareState) return;
+  const { batches, totalFiles } = shareState;
+  const doneB = batches.filter((b) => b.state === 'done');
+  const doneFiles = doneB.reduce((s, b) => s + b.list.length, 0);
+  const all = doneB.length === batches.length;
+  $('shareOverallText').textContent = all
+    ? `✓ 전부 저장했어요 (${totalFiles}개)`
+    : `사진첩에 저장: ${doneFiles} / ${totalFiles}개 · ${doneB.length} / ${batches.length}묶음`;
+  $('shareOverallFill').style.width = `${totalFiles ? (doneFiles / totalFiles) * 100 : 0}%`;
+}
+
+function onBatchClick(b) {
+  if (b.state === 'ready') shareBatch(b);
+  else if (b.state !== 'preparing') prepareBatch(b);
+}
+
+async function prepareBatch(b) {
+  if (b.state === 'preparing' || b.state === 'ready') return;
+  b.state = 'preparing'; b.got = 0; b.n = 0; b.prepared = null;
+  updateBatch(b);
+  try {
+    const out = new Array(b.list.length);
+    await runPool(b.list.map((f, idx) => ({ f, idx })), async ({ f, idx }) => {
+      const blob = await fetchWithProgress(f, (d) => { b.got += d; updateBatch(b); });
+      out[idx] = new File([blob], f.dlName, { type: f.type || blob.type || 'application/octet-stream' });
+      b.n++; updateBatch(b);
+    });
+    if (navigator.canShare && !navigator.canShare({ files: out })) throw new Error('이 아이폰에서 저장할 수 없는 파일 형식이 있어요');
+    b.prepared = out; b.state = 'ready';
+  } catch (e) {
+    console.error(e);
+    b.state = 'error'; b.err = e.message || String(e);
+  }
+  updateBatch(b);
+}
+
+async function shareBatch(b) {
+  try {
+    await navigator.share({ files: b.prepared });
+    b.state = 'done'; b.prepared = null;
+    updateBatch(b); updateOverall();
+    const next = shareState.batches.find((x) => x.state === 'idle');
+    if (next) {
+      next.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      prepareBatch(next);
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') { b.status.textContent = '저장을 취소했어요. 다시 누르면 저장 창이 떠요.'; return; }
+    if (e && e.name === 'NotAllowedError') { b.status.textContent = '저장 창이 막혔어요. 버튼을 한 번 더 눌러주세요.'; return; }
+    b.state = 'error'; b.err = e.message || String(e); b.prepared = null;
+    updateBatch(b);
+  }
 }
 show('folderBox', canFolder && !isMobile);
 
